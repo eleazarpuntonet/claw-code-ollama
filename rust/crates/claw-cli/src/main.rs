@@ -16,7 +16,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use api::{
-    resolve_startup_auth_source, ClawApiClient, AuthSource, ContentBlockDelta, InputContentBlock,
+    resolve_startup_auth_source, ProviderClient, ClawApiClient, AuthSource, ContentBlockDelta, InputContentBlock,
     InputMessage, MessageRequest, MessageResponse, OutputContentBlock,
     StreamEvent as ApiStreamEvent, ToolChoice, ToolDefinition, ToolResultContentBlock,
 };
@@ -69,7 +69,22 @@ Run `claw --help` for usage."
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+    
+    // Diagnóstico temporal de entorno (ayudará a depurar por qué no se toma gemini)
+    if env::var("CLAW_DEBUG").is_ok() {
+        eprintln!("--- CLI Environment Debug ---");
+        for var in ["CLAUDE_MODEL", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_BASE_URL"] {
+            match env::var(var) {
+                Ok(val) => eprintln!("{var}={}", if val.len() > 10 { format!("{}...", &val[..10]) } else { val }),
+                Err(_) => eprintln!("{var} is NOT SET"),
+            }
+        }
+        eprintln!("----------------------------");
+    }
+
     let args: Vec<String> = env::args().skip(1).collect();
+    
     match parse_args(&args)? {
         CliAction::DumpManifests => dump_manifests(),
         CliAction::BootstrapPlan => print_bootstrap_plan(),
@@ -160,7 +175,10 @@ impl CliOutputFormat {
 
 #[allow(clippy::too_many_lines)]
 fn parse_args(args: &[String]) -> Result<CliAction, String> {
-    let mut model = DEFAULT_MODEL.to_string();
+    let mut model = env::var("CLAUDE_MODEL")
+        .map(|m| resolve_model_alias(&m).to_string())
+        .unwrap_or_else(|_| DEFAULT_MODEL.to_string());
+
     let mut output_format = CliOutputFormat::Text;
     let mut permission_mode = default_permission_mode();
     let mut wants_version = false;
@@ -337,9 +355,13 @@ fn resolve_model_alias(model: &str) -> &str {
         "opus" => "claude-opus-4-6",
         "sonnet" => "claude-sonnet-4-6",
         "haiku" => "claude-haiku-4-5-20251213",
+        "gemini-flash" => "gemini-3-flash-preview",
+        "gemini-3-flash-preview:generateContent" => "gemini-3-flash-preview:generateContent",
+        "gemini-3-flash-preview" => "gemini-3-flash-preview",
         _ => model,
     }
 }
+
 
 fn normalize_allowed_tools(values: &[String]) -> Result<Option<AllowedToolSet>, String> {
     current_tool_registry()?.normalize_allowed_tools(values)
@@ -2873,7 +2895,7 @@ impl runtime::PermissionPrompter for CliPermissionPrompter {
 
 struct DefaultRuntimeClient {
     runtime: tokio::runtime::Runtime,
-    client: ClawApiClient,
+    client: ProviderClient,
     model: String,
     enable_tools: bool,
     emit_output: bool,
@@ -2893,8 +2915,7 @@ impl DefaultRuntimeClient {
     ) -> Result<Self, Box<dyn std::error::Error>> {
         Ok(Self {
             runtime: tokio::runtime::Runtime::new()?,
-            client: ClawApiClient::from_auth(resolve_cli_auth_source()?)
-                .with_base_url(api::read_base_url()),
+            client: ProviderClient::from_model(&model)?,
             model,
             enable_tools,
             emit_output,

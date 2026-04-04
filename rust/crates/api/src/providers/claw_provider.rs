@@ -248,7 +248,8 @@ impl ClawApiClient {
             .send()
             .await
             .map_err(ApiError::from)?;
-        let response = expect_success(response).await?;
+        let response = expect_success(response, None).await?;
+
         response
             .json::<OAuthTokenSet>()
             .await
@@ -268,7 +269,8 @@ impl ClawApiClient {
             .send()
             .await
             .map_err(ApiError::from)?;
-        let response = expect_success(response).await?;
+        let response = expect_success(response, None).await?;
+
         response
             .json::<OAuthTokenSet>()
             .await
@@ -285,7 +287,8 @@ impl ClawApiClient {
         loop {
             attempts += 1;
             match self.send_raw_request(request).await {
-                Ok(response) => match expect_success(response).await {
+                Ok(response) => match expect_success(response, Some(&request.model)).await {
+
                     Ok(response) => return Ok(response),
                     Err(error) if error.is_retryable() && attempts <= self.max_retries + 1 => {
                         last_error = Some(error);
@@ -600,8 +603,12 @@ impl MessageStream {
     }
 }
 
-async fn expect_success(response: reqwest::Response) -> Result<reqwest::Response, ApiError> {
+async fn expect_success(
+    response: reqwest::Response,
+    model: Option<&str>,
+) -> Result<reqwest::Response, ApiError> {
     let status = response.status();
+    let url = response.url().to_string();
     if status.is_success() {
         return Ok(response);
     }
@@ -620,8 +627,11 @@ async fn expect_success(response: reqwest::Response) -> Result<reqwest::Response
             .map(|error| error.error.message.clone()),
         body,
         retryable,
+        url: Some(url),
+        model: model.map(ToOwned::to_owned),
     })
 }
+
 
 const fn is_retryable_status(status: reqwest::StatusCode) -> bool {
     matches!(status.as_u16(), 408 | 409 | 429 | 500 | 502 | 503 | 504)

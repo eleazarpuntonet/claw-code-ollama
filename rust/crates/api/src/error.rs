@@ -20,7 +20,10 @@ pub enum ApiError {
         message: Option<String>,
         body: String,
         retryable: bool,
+        url: Option<String>,
+        model: Option<String>,
     },
+
     RetriesExhausted {
         attempts: u32,
         last_error: Box<ApiError>,
@@ -85,13 +88,24 @@ impl Display for ApiError {
                 error_type,
                 message,
                 body,
+                url,
+                model,
                 ..
-            } => match (error_type, message) {
-                (Some(error_type), Some(message)) => {
-                    write!(f, "api returned {status} ({error_type}): {message}")
+            } => {
+                let context = match (url, model) {
+                    (Some(url), Some(model)) => format!(" [URL: {url}, Model: {model}]"),
+                    (Some(url), None) => format!(" [URL: {url}]"),
+                    (None, Some(model)) => format!(" [Model: {model}]"),
+                    (None, None) => String::new(),
+                };
+                match (error_type, message) {
+                    (Some(error_type), Some(message)) => {
+                        write!(f, "api returned {status} ({error_type}): {message}{context}")
+                    }
+                    _ => write!(f, "api returned {status}: {body}{context}"),
                 }
-                _ => write!(f, "api returned {status}: {body}"),
-            },
+            }
+
             Self::RetriesExhausted {
                 attempts,
                 last_error,

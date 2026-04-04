@@ -23,7 +23,9 @@ pub enum ProviderClient {
     ClawApi(ClawApiClient),
     Xai(OpenAiCompatClient),
     OpenAi(OpenAiCompatClient),
+    Google(OpenAiCompatClient),
 }
+
 
 impl ProviderClient {
     pub fn from_model(model: &str) -> Result<Self, ApiError> {
@@ -46,8 +48,12 @@ impl ProviderClient {
             ProviderKind::OpenAi => Ok(Self::OpenAi(OpenAiCompatClient::from_env(
                 OpenAiCompatConfig::openai(),
             )?)),
+            ProviderKind::Google => Ok(Self::Google(OpenAiCompatClient::from_env(
+                OpenAiCompatConfig::google(),
+            )?)),
         }
     }
+
 
     #[must_use]
     pub const fn provider_kind(&self) -> ProviderKind {
@@ -55,8 +61,10 @@ impl ProviderClient {
             Self::ClawApi(_) => ProviderKind::ClawApi,
             Self::Xai(_) => ProviderKind::Xai,
             Self::OpenAi(_) => ProviderKind::OpenAi,
+            Self::Google(_) => ProviderKind::Google,
         }
     }
+
 
     pub async fn send_message(
         &self,
@@ -64,9 +72,12 @@ impl ProviderClient {
     ) -> Result<MessageResponse, ApiError> {
         match self {
             Self::ClawApi(client) => send_via_provider(client, request).await,
-            Self::Xai(client) | Self::OpenAi(client) => send_via_provider(client, request).await,
+            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) => {
+                send_via_provider(client, request).await
+            }
         }
     }
+
 
     pub async fn stream_message(
         &self,
@@ -76,11 +87,14 @@ impl ProviderClient {
             Self::ClawApi(client) => stream_via_provider(client, request)
                 .await
                 .map(MessageStream::ClawApi),
-            Self::Xai(client) | Self::OpenAi(client) => stream_via_provider(client, request)
-                .await
-                .map(MessageStream::OpenAiCompat),
+            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) => {
+                stream_via_provider(client, request)
+                    .await
+                    .map(MessageStream::OpenAiCompat)
+            }
         }
     }
+
 }
 
 #[derive(Debug)]
@@ -124,18 +138,22 @@ mod tests {
     use crate::providers::{detect_provider_kind, resolve_model_alias, ProviderKind};
 
     #[test]
-    fn resolves_existing_and_grok_aliases() {
+    fn resolves_existing_and_grok_and_gemini_aliases() {
         assert_eq!(resolve_model_alias("opus"), "claude-opus-4-6");
         assert_eq!(resolve_model_alias("grok"), "grok-3");
         assert_eq!(resolve_model_alias("grok-mini"), "grok-3-mini");
+        assert_eq!(resolve_model_alias("gemini-flash"), "gemini-3-flash-preview");
     }
+
 
     #[test]
     fn provider_detection_prefers_model_family() {
         assert_eq!(detect_provider_kind("grok-3"), ProviderKind::Xai);
+        assert_eq!(detect_provider_kind("gemini-3-flash-preview"), ProviderKind::Google);
         assert_eq!(
             detect_provider_kind("claude-sonnet-4-6"),
             ProviderKind::ClawApi
         );
     }
+
 }

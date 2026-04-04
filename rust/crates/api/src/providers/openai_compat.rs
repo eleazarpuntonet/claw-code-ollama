@@ -16,6 +16,8 @@ use super::{Provider, ProviderFuture};
 
 pub const DEFAULT_XAI_BASE_URL: &str = "https://api.x.ai/v1";
 pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
+pub const DEFAULT_GOOGLE_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
+
 const REQUEST_ID_HEADER: &str = "request-id";
 const ALT_REQUEST_ID_HEADER: &str = "x-request-id";
 const DEFAULT_INITIAL_BACKOFF: Duration = Duration::from_millis(200);
@@ -32,6 +34,8 @@ pub struct OpenAiCompatConfig {
 
 const XAI_ENV_VARS: &[&str] = &["XAI_API_KEY"];
 const OPENAI_ENV_VARS: &[&str] = &["OPENAI_API_KEY"];
+const GOOGLE_ENV_VARS: &[&str] = &["GOOGLE_API_KEY"];
+
 
 impl OpenAiCompatConfig {
     #[must_use]
@@ -53,11 +57,22 @@ impl OpenAiCompatConfig {
             default_base_url: DEFAULT_OPENAI_BASE_URL,
         }
     }
+
+    #[must_use]
+    pub const fn google() -> Self {
+        Self {
+            provider_name: "Google",
+            api_key_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: DEFAULT_GOOGLE_BASE_URL,
+        }
+    }
     #[must_use]
     pub fn credential_env_vars(self) -> &'static [&'static str] {
         match self.provider_name {
             "xAI" => XAI_ENV_VARS,
             "OpenAI" => OPENAI_ENV_VARS,
+            "Google" => GOOGLE_ENV_VARS,
             _ => &[],
         }
     }
@@ -159,7 +174,8 @@ impl OpenAiCompatClient {
         let last_error = loop {
             attempts += 1;
             let retryable_error = match self.send_raw_request(request).await {
-                Ok(response) => match expect_success(response).await {
+                Ok(response) => match expect_success(response, &request.model).await {
+
                     Ok(response) => return Ok(response),
                     Err(error) if error.is_retryable() && attempts <= self.max_retries + 1 => error,
                     Err(error) => return Err(error),
@@ -883,8 +899,12 @@ fn request_id_from_headers(headers: &reqwest::header::HeaderMap) -> Option<Strin
         .map(ToOwned::to_owned)
 }
 
-async fn expect_success(response: reqwest::Response) -> Result<reqwest::Response, ApiError> {
+async fn expect_success(
+    response: reqwest::Response,
+    model: &str,
+) -> Result<reqwest::Response, ApiError> {
     let status = response.status();
+    let url = response.url().to_string();
     if status.is_success() {
         return Ok(response);
     }
@@ -903,8 +923,11 @@ async fn expect_success(response: reqwest::Response) -> Result<reqwest::Response
             .and_then(|error| error.error.message.clone()),
         body,
         retryable,
+        url: Some(url),
+        model: Some(model.to_string()),
     })
 }
+
 
 const fn is_retryable_status(status: reqwest::StatusCode) -> bool {
     matches!(status.as_u16(), 408 | 409 | 429 | 500 | 502 | 503 | 504)

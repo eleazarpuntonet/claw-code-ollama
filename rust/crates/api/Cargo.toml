@@ -12,5 +12,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
+[dev-dependencies]
+proptest = "1.4"
+temp-env = "0.3"
+
 [lints]
 workspace = true

@@ -1655,11 +1655,16 @@ fn build_agent_system_prompt(subagent_type: &str) -> Result<Vec<String>, String>
 }
 
 fn resolve_agent_model(model: Option<&str>) -> String {
-    model
+    let model_name = model
         .map(str::trim)
-        .filter(|model| !model.is_empty())
-        .unwrap_or(DEFAULT_AGENT_MODEL)
-        .to_string()
+        .filter(|m| !m.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| {
+            std::env::var("CLAUDE_MODEL")
+                .unwrap_or_else(|_| DEFAULT_AGENT_MODEL.to_string())
+        });
+    
+    resolve_model_alias(&model_name).into()
 }
 
 fn allowed_tools_for_subagent(subagent_type: &str) -> BTreeSet<String> {

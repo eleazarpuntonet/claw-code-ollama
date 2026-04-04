@@ -28,7 +28,9 @@ pub enum ProviderKind {
     ClawApi,
     Xai,
     OpenAi,
+    Google,
 }
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProviderMetadata {
@@ -138,7 +140,44 @@ const MODEL_REGISTRY: &[(&str, ProviderMetadata)] = &[
             default_base_url: openai_compat::DEFAULT_XAI_BASE_URL,
         },
     ),
+    (
+        "gemini-flash",
+        ProviderMetadata {
+            provider: ProviderKind::Google,
+            auth_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_GOOGLE_BASE_URL,
+        },
+    ),
+    (
+        "gemini-3-flash-preview",
+        ProviderMetadata {
+            provider: ProviderKind::Google,
+            auth_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_GOOGLE_BASE_URL,
+        },
+    ),
+    (
+        "gemini-pro",
+        ProviderMetadata {
+            provider: ProviderKind::Google,
+            auth_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_GOOGLE_BASE_URL,
+        },
+    ),
+    (
+        "gemini-exp",
+        ProviderMetadata {
+            provider: ProviderKind::Google,
+            auth_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_GOOGLE_BASE_URL,
+        },
+    ),
 ];
+
 
 #[must_use]
 pub fn resolve_model_alias(model: &str) -> String {
@@ -161,7 +200,14 @@ pub fn resolve_model_alias(model: &str) -> String {
                     _ => trimmed,
                 },
                 ProviderKind::OpenAi => trimmed,
+                ProviderKind::Google => match *alias {
+                    "gemini-flash" | "gemini-3-flash-preview" => "gemini-3-flash-preview",
+                    "gemini-pro" => "gemini-2.0-pro-exp",
+                    "gemini-exp" => "gemini-2.0-exp",
+                    _ => trimmed,
+                },
             })
+
         })
         .map_or_else(|| trimmed.to_string(), ToOwned::to_owned)
 }
@@ -181,7 +227,25 @@ pub fn metadata_for_model(model: &str) -> Option<ProviderMetadata> {
             default_base_url: openai_compat::DEFAULT_XAI_BASE_URL,
         });
     }
+    if lower.starts_with("gemini") {
+        return Some(ProviderMetadata {
+            provider: ProviderKind::Google,
+            auth_env: "GOOGLE_API_KEY",
+            base_url_env: "GOOGLE_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_GOOGLE_BASE_URL,
+        });
+    }
+    if lower.starts_with("claude") {
+        return Some(ProviderMetadata {
+            provider: ProviderKind::ClawApi,
+            auth_env: "ANTHROPIC_API_KEY",
+            base_url_env: "ANTHROPIC_BASE_URL",
+            default_base_url: claw_provider::DEFAULT_BASE_URL,
+        });
+    }
     None
+
+
 }
 
 #[must_use]
@@ -189,17 +253,22 @@ pub fn detect_provider_kind(model: &str) -> ProviderKind {
     if let Some(metadata) = metadata_for_model(model) {
         return metadata.provider;
     }
-    if claw_provider::has_auth_from_env_or_saved().unwrap_or(false) {
-        return ProviderKind::ClawApi;
-    }
-    if openai_compat::has_api_key("OPENAI_API_KEY") {
-        return ProviderKind::OpenAi;
+
+    // Heuristics based on API keys for unknown models
+    if openai_compat::has_api_key("GOOGLE_API_KEY") {
+        return ProviderKind::Google;
     }
     if openai_compat::has_api_key("XAI_API_KEY") {
         return ProviderKind::Xai;
     }
+    if openai_compat::has_api_key("OPENAI_API_KEY") {
+        return ProviderKind::OpenAi;
+    }
+
     ProviderKind::ClawApi
 }
+
+
 
 #[must_use]
 pub fn max_tokens_for_model(model: &str) -> u32 {
@@ -216,20 +285,28 @@ mod tests {
     use super::{detect_provider_kind, max_tokens_for_model, resolve_model_alias, ProviderKind};
 
     #[test]
-    fn resolves_grok_aliases() {
+    fn resolves_grok_and_gemini_aliases() {
         assert_eq!(resolve_model_alias("grok"), "grok-3");
         assert_eq!(resolve_model_alias("grok-mini"), "grok-3-mini");
         assert_eq!(resolve_model_alias("grok-2"), "grok-2");
+        assert_eq!(resolve_model_alias("gemini-flash"), "gemini-3-flash-preview");
+        assert_eq!(resolve_model_alias("gemini-pro"), "gemini-2.0-pro-exp");
+        assert_eq!(resolve_model_alias("gemini-exp"), "gemini-2.0-exp");
     }
+
 
     #[test]
     fn detects_provider_from_model_name_first() {
         assert_eq!(detect_provider_kind("grok"), ProviderKind::Xai);
+        assert_eq!(detect_provider_kind("gemini-flash"), ProviderKind::Google);
+        assert_eq!(detect_provider_kind("gemini-pro"), ProviderKind::Google);
+        assert_eq!(detect_provider_kind("gemini-exp"), ProviderKind::Google);
         assert_eq!(
             detect_provider_kind("claude-sonnet-4-6"),
             ProviderKind::ClawApi
         );
     }
+
 
     #[test]
     fn keeps_existing_max_token_heuristic() {

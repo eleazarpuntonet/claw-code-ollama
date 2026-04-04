@@ -24,9 +24,15 @@ cargo build --release
 Set your API credentials:
 
 ```bash
+# Anthropic (Claude)
 export ANTHROPIC_API_KEY="sk-ant-..."
 # Or use a proxy
 export ANTHROPIC_BASE_URL="https://your-proxy.com"
+
+# Google Gemini
+export GOOGLE_API_KEY="your-api-key"
+# Optional: Override default endpoint
+export GOOGLE_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
 ```
 
 Or authenticate via OAuth:
@@ -62,15 +68,35 @@ claw login
 | Plugin system | 📋 Planned |
 | Skills registry | 📋 Planned |
 
+## Supported Providers
+
+Claw Code supports multiple AI providers through a unified interface:
+
+| Provider | Models | Authentication | Status |
+|----------|--------|----------------|--------|
+| **Anthropic** | Claude Opus, Sonnet, Haiku | `ANTHROPIC_API_KEY` | ✅ Full support |
+| **Google Gemini** | Gemini Flash, Pro, Exp | `GOOGLE_API_KEY` | ✅ Full support |
+| **xAI** | Grok models | `XAI_API_KEY` | ✅ Full support |
+| **OpenAI** | GPT models | `OPENAI_API_KEY` | ✅ Full support |
+
+All providers support:
+- Streaming responses
+- Tool/function calling
+- Multi-turn conversations
+- Usage tracking
+
 ## Model Aliases
 
 Short names resolve to the latest model versions:
 
-| Alias | Resolves To |
-|-------|------------|
-| `opus` | `claude-opus-4-6` |
-| `sonnet` | `claude-sonnet-4-6` |
-| `haiku` | `claude-haiku-4-5-20251213` |
+| Alias | Resolves To | Provider |
+|-------|------------|----------|
+| `opus` | `claude-opus-4-6` | Anthropic |
+| `sonnet` | `claude-sonnet-4-6` | Anthropic |
+| `haiku` | `claude-haiku-4-5-20251213` | Anthropic |
+| `gemini-flash` | `gemini-3-flash-preview` | Google |
+| `gemini-pro` | `gemini-2.0-pro-exp` | Google |
+| `gemini-exp` | `gemini-2.0-exp` | Google |
 
 ## CLI Flags
 
