@@ -24,6 +24,7 @@ pub enum ProviderClient {
     Xai(OpenAiCompatClient),
     OpenAi(OpenAiCompatClient),
     Google(OpenAiCompatClient),
+    Ollama(OpenAiCompatClient),
 }
 
 
@@ -51,6 +52,9 @@ impl ProviderClient {
             ProviderKind::Google => Ok(Self::Google(OpenAiCompatClient::from_env(
                 OpenAiCompatConfig::google(),
             )?)),
+            ProviderKind::Ollama => Ok(Self::Ollama(OpenAiCompatClient::from_env(
+                OpenAiCompatConfig::ollama(),
+            )?)),
         }
     }
 
@@ -62,6 +66,7 @@ impl ProviderClient {
             Self::Xai(_) => ProviderKind::Xai,
             Self::OpenAi(_) => ProviderKind::OpenAi,
             Self::Google(_) => ProviderKind::Google,
+            Self::Ollama(_) => ProviderKind::Ollama,
         }
     }
 
@@ -72,7 +77,7 @@ impl ProviderClient {
     ) -> Result<MessageResponse, ApiError> {
         match self {
             Self::ClawApi(client) => send_via_provider(client, request).await,
-            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) => {
+            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) | Self::Ollama(client) => {
                 send_via_provider(client, request).await
             }
         }
@@ -87,7 +92,7 @@ impl ProviderClient {
             Self::ClawApi(client) => stream_via_provider(client, request)
                 .await
                 .map(MessageStream::ClawApi),
-            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) => {
+            Self::Xai(client) | Self::OpenAi(client) | Self::Google(client) | Self::Ollama(client) => {
                 stream_via_provider(client, request)
                     .await
                     .map(MessageStream::OpenAiCompat)

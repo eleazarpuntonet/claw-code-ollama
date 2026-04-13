@@ -1,0 +1,14 @@
+{
+  "agentId": "agent-1775574705502679009",
+  "name": "ship-audit",
+  "description": "Review the branch",
+  "subagentType": "general-purpose",
+  "model": "claude-opus-4-6",
+  "status": "failed",
+  "outputFile": "/mnt/d/Workplace/claude/claw-code/rust/.claw-agents/agent-1775574705502679009.md",
+  "manifestFile": "/mnt/d/Workplace/claude/claw-code/rust/.claw-agents/agent-1775574705502679009.json",
+  "createdAt": "1775574705",
+  "startedAt": "1775574705",
+  "completedAt": "1775574709",
+  "error": "missing Claw credentials; export ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY before calling the Claw API"
+}

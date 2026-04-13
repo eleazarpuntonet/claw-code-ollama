@@ -33,6 +33,10 @@ export ANTHROPIC_BASE_URL="https://your-proxy.com"
 export GOOGLE_API_KEY="your-api-key"
 # Optional: Override default endpoint
 export GOOGLE_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+
+# Ollama (local models)
+# No API key required for local Ollama
+export OLLAMA_BASE_URL="http://localhost:11434/v1"  # Optional, defaults to localhost:11434
 ```
 
 Or authenticate via OAuth:
@@ -76,6 +80,7 @@ Claw Code supports multiple AI providers through a unified interface:
 |----------|--------|----------------|--------|
 | **Anthropic** | Claude Opus, Sonnet, Haiku | `ANTHROPIC_API_KEY` | ✅ Full support |
 | **Google Gemini** | Gemini Flash, Pro, Exp | `GOOGLE_API_KEY` | ✅ Full support |
+| **Ollama** | Llama, Mistral, Qwen, DeepSeek, etc. | None (local) | ✅ Full support |
 | **xAI** | Grok models | `XAI_API_KEY` | ✅ Full support |
 | **OpenAI** | GPT models | `OPENAI_API_KEY` | ✅ Full support |
 

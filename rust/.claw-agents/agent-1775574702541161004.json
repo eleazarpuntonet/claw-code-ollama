@@ -1,0 +1,14 @@
+{
+  "agentId": "agent-1775574702541161004",
+  "name": "verify-the-branch",
+  "description": "Verify the branch",
+  "subagentType": "Explore",
+  "model": "claude-opus-4-6",
+  "status": "failed",
+  "outputFile": "/mnt/d/Workplace/claude/claw-code/rust/.claw-agents/agent-1775574702541161004.md",
+  "manifestFile": "/mnt/d/Workplace/claude/claw-code/rust/.claw-agents/agent-1775574702541161004.json",
+  "createdAt": "1775574702",
+  "startedAt": "1775574702",
+  "completedAt": "1775574705",
+  "error": "missing Claw credentials; export ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY before calling the Claw API"
+}

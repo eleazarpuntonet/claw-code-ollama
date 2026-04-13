@@ -29,6 +29,7 @@ pub enum ProviderKind {
     Xai,
     OpenAi,
     Google,
+    Ollama,
 }
 
 
@@ -206,6 +207,7 @@ pub fn resolve_model_alias(model: &str) -> String {
                     "gemini-exp" => "gemini-2.0-exp",
                     _ => trimmed,
                 },
+                ProviderKind::Ollama => trimmed,
             })
 
         })
@@ -219,6 +221,29 @@ pub fn metadata_for_model(model: &str) -> Option<ProviderMetadata> {
     if let Some((_, metadata)) = MODEL_REGISTRY.iter().find(|(alias, _)| *alias == lower) {
         return Some(*metadata);
     }
+    
+    // Ollama models - detect by format (model:tag) or common prefixes
+    // Check this BEFORE gemini to avoid confusion with gemma models
+    if lower.contains(':')  // Ollama format: model:tag (e.g., llama3.2:7b, gemma4:26b)
+        || lower.starts_with("llama")
+        || lower.starts_with("mistral")
+        || lower.starts_with("qwen")
+        || lower.starts_with("phi")
+        || lower.starts_with("deepseek")
+        || lower.starts_with("codellama")
+        || lower.starts_with("gemma")  // Gemma models from Ollama
+        || lower.starts_with("vicuna")
+        || lower.starts_with("orca")
+        || lower.starts_with("wizardlm")
+    {
+        return Some(ProviderMetadata {
+            provider: ProviderKind::Ollama,
+            auth_env: "OLLAMA_API_KEY",
+            base_url_env: "OLLAMA_BASE_URL",
+            default_base_url: openai_compat::DEFAULT_OLLAMA_BASE_URL,
+        });
+    }
+    
     if lower.starts_with("grok") {
         return Some(ProviderMetadata {
             provider: ProviderKind::Xai,
